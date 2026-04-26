@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Charlestown — "Dorchester Streets" Scout</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  html, body { margin:0; padding:0; height:100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; }
+  #header {
+    background:#111; color:#fff; padding:10px 18px;
+    display:flex; align-items:center; justify-content:space-between;
+    border-bottom:3px solid #e53935;
+  }
+  #header h1 { margin:0; font-size:17px; letter-spacing:0.3px; }
+  #header .sub { font-size:12px; color:#bbb; margin-top:2px; }
+  #header .date { font-size:12px; color:#e53935; font-weight:bold; }
+  #map { height: calc(100% - 140px); width: 100%; }
+  #legend {
+    background:#f7f7f7; border-top:1px solid #ddd; padding:10px 18px;
+    font-size:12px; line-height:1.6; display:flex; flex-wrap:wrap;
+    gap:18px; align-items:center;
+  }
+  .legend-item { display:inline-flex; align-items:center; gap:6px; }
+  .swatch-line { display:inline-block; width:28px; height:5px; border-radius:2px; }
+  .swatch-dash {
+    display:inline-block; width:28px; height:5px; border-radius:2px;
+    background-image: repeating-linear-gradient(90deg, #1565c0 0 6px, transparent 6px 10px);
+  }
+  .swatch-dot {
+    display:inline-block; width:14px; height:14px; border-radius:50%;
+    border:2px solid #fff; box-shadow:0 0 0 1.5px #333;
+  }
+
+  /* Quote bubble */
+  .quote-bubble {
+    background:#fff; border:2.5px solid #c62828; border-radius:14px;
+    padding:7px 11px; font-size:12px; font-weight:600; color:#222;
+    white-space:nowrap; box-shadow:0 3px 10px rgba(0,0,0,0.28); line-height:1.3;
+  }
+  .quote-bubble.orange { border-color:#f57c00; }
+  .quote-bubble.green  { border-color:#2e7d32; }
+  .quote-bubble.blue   { border-color:#1565c0; }
+  .quote-bubble.purple { border-color:#6a1b9a; }
+  .quote-bubble .title {
+    display:block; font-size:10.5px; font-weight:800; letter-spacing:0.5px;
+    text-transform:uppercase; color:#c62828; margin-bottom:2px;
+  }
+  .quote-bubble.orange .title { color:#f57c00; }
+  .quote-bubble.green  .title { color:#2e7d32; }
+  .quote-bubble.blue   .title { color:#1565c0; }
+  .quote-bubble.purple .title { color:#6a1b9a; }
+
+  .leaflet-tooltip.callout {
+    background:transparent; border:none; box-shadow:none; padding:0;
+  }
+  .leaflet-tooltip.callout::before { display:none; }
+
+  .pin-outer {
+    width:22px; height:22px; border-radius:50%;
+    background:rgba(198,40,40,0.28); border:2.5px solid #c62828;
+    box-sizing:border-box; display:flex; align-items:center; justify-content:center;
+  }
+  .pin-outer.orange { background:rgba(245,124,0,0.28); border-color:#f57c00; }
+  .pin-outer.green  { background:rgba(46,125,50,0.28); border-color:#2e7d32; }
+  .pin-outer.blue   { background:rgba(21,101,192,0.28); border-color:#1565c0; }
+  .pin-outer.purple { background:rgba(106,27,154,0.28); border-color:#6a1b9a; }
+  .pin-inner {
+    width:10px; height:10px; border-radius:50%;
+    background:#c62828; box-shadow:0 0 0 2px #fff;
+  }
+  .pin-inner.orange { background:#f57c00; }
+  .pin-inner.green  { background:#2e7d32; }
+  .pin-inner.blue   { background:#1565c0; }
+  .pin-inner.purple { background:#6a1b9a; }
+
+  /* Hub star marker */
+  .hub-pin {
+    width:28px; height:28px; border-radius:50%;
+    background:#2e7d32; border:3px solid #fff;
+    box-shadow:0 0 0 2.5px #2e7d32, 0 3px 8px rgba(0,0,0,0.35);
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; font-weight:900; font-size:14px;
+  }
+
+  .print-btn {
+    background:#e53935; color:#fff; border:none; padding:7px 14px;
+    font-size:12px; border-radius:4px; cursor:pointer; font-weight:600;
+  }
+  .print-btn:hover { background:#c62828; }
+
+  @media print {
+    #header { background:#fff; color:#000; border-bottom:2px solid #000; }
+    #header .sub, #header .date { color:#333; }
+    .print-btn { display:none; }
+    #map { height:80vh; }
+  }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div>
+    <h1>Charlestown — "Dorchester Streets" Scout</h1>
+    <div class="sub">2nd Unit Director · Driving Loop · Side Streets · Hub</div>
+  </div>
+  <div style="text-align:right;">
+    <div class="date">Friday, April 24, 2026</div>
+    <button class="print-btn" onclick="window.print()">Print Map</button>
+  </div>
+</div>
+
+<div id="map"></div>
+
+<div id="legend">
+  <span class="legend-item"><span class="swatch-line" style="background:#e53935"></span><b>Driving Loop</b> — Medford → Chelsea → Vine → Bunker Hill → Medford</span>
+  <span class="legend-item"><span class="swatch-line" style="background:#f57c00"></span>EXT Dorchester Streets (Jefferson Ave)</span>
+  <span class="legend-item"><span class="swatch-line" style="background:#2e7d32"></span>EXT Dorchester Streets / Cronin Club</span>
+  <span class="legend-item"><span class="swatch-dot" style="background:#6a1b9a"></span>Rigging Lot</span>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  // ============================================================
+  // REAL OSM STREET GEOMETRY — Overpass API, verified 2026-04-24
+  // ============================================================
+
+  // Driving loop: Medford → Chelsea → Vine → Bunker Hill → Medford
+  var medford = [[42.383618,-71.071083],[42.383631,-71.070940],[42.383691,-71.070307],[42.383722,-71.069975],[42.383726,-71.069936],[42.383779,-71.069307],[42.383782,-71.069156],[42.383782,-71.069108],[42.383783,-71.069011],[42.383773,-71.068835],[42.383747,-71.068687],[42.383705,-71.068549],[42.383652,-71.068402],[42.383598,-71.068275],[42.383331,-71.067638],[42.383311,-71.067593],[42.383266,-71.067486],[42.382741,-71.066246],[42.382619,-71.065959],[42.382395,-71.065425],[42.382103,-71.064729],[42.382018,-71.064517],[42.381878,-71.064186],[42.381694,-71.063755],[42.381488,-71.063272],[42.381307,-71.062851],[42.381102,-71.062356],[42.381020,-71.062168],[42.380883,-71.061832],[42.380827,-71.061696],[42.380785,-71.061592],[42.380747,-71.061505],[42.380697,-71.061388],[42.380297,-71.060434],[42.380271,-71.060371],[42.380250,-71.060323],[42.379951,-71.059612],[42.379702,-71.059020],[42.379674,-71.058952],[42.379539,-71.058628],[42.379523,-71.058591],[42.379327,-71.058121],[42.379264,-71.057959],[42.379247,-71.057897],[42.379214,-71.057770],[42.379178,-71.057590],[42.379161,-71.057396],[42.379154,-71.057144],[42.379152,-71.057059],[42.379151,-71.057014],[42.379146,-71.056779],[42.379147,-71.056710],[42.379134,-71.056247],[42.379131,-71.056156],[42.379124,-71.055904],[42.379111,-71.055420],[42.379105,-71.055178],[42.379101,-71.054850],[42.379097,-71.054750],[42.379080,-71.054317],[42.379065,-71.054199],[42.379052,-71.054154],[42.379031,-71.054087],[42.378982,-71.053992],[42.378910,-71.053859],[42.378698,-71.053467],[42.378668,-71.053410],[42.378483,-71.053046],[42.378428,-71.052945]];
+  var chelsea = [[42.378428,-71.052945],[42.377721,-71.053638],[42.377609,-71.053757],[42.377381,-71.054001],[42.377031,-71.054374],[42.376842,-71.054574],[42.376514,-71.054921],[42.376225,-71.055231]];
+  var vine = [[42.376225,-71.055231],[42.376250,-71.055273],[42.376304,-71.055364],[42.376509,-71.055710],[42.376765,-71.056162],[42.376901,-71.056394],[42.376908,-71.056410],[42.376939,-71.056485],[42.376957,-71.056552],[42.377060,-71.056964],[42.377084,-71.057059]];
+  var bunkerhill = [[42.377084,-71.057059],[42.377134,-71.057202],[42.377206,-71.057410],[42.377656,-71.058737],[42.377751,-71.059018],[42.377785,-71.059108],[42.377917,-71.059482],[42.378023,-71.059787],[42.378052,-71.059865],[42.378097,-71.059991],[42.378180,-71.060236],[42.378309,-71.060625],[42.378351,-71.060748],[42.378428,-71.060974],[42.378527,-71.061260],[42.378640,-71.061582],[42.378665,-71.061662],[42.378707,-71.061786],[42.378976,-71.062555],[42.379002,-71.062630],[42.379027,-71.062704],[42.379059,-71.062798],[42.379119,-71.062959],[42.379152,-71.063040],[42.379188,-71.063126],[42.379220,-71.063196],[42.379258,-71.063271],[42.379437,-71.063622],[42.379452,-71.063654],[42.379663,-71.064078],[42.379843,-71.064439],[42.379866,-71.064489],[42.379895,-71.064546],[42.380268,-71.065281],[42.380298,-71.065339],[42.380561,-71.065866],[42.380872,-71.066490],[42.380943,-71.066629],[42.380986,-71.066718],[42.381163,-71.067074],[42.381217,-71.067181],[42.381501,-71.067757],[42.381624,-71.067998],[42.381892,-71.068527],[42.381921,-71.068586],[42.381943,-71.068632],[42.382267,-71.069284],[42.382523,-71.069814],[42.382547,-71.069869],[42.382570,-71.069916],[42.382596,-71.069968],[42.382639,-71.070056],[42.382832,-71.070444],[42.382882,-71.070549],[42.382922,-71.070628],[42.383289,-71.071343],[42.383344,-71.071459],[42.383415,-71.071613]];
+  var loopConnector = [[42.383415,-71.071613],[42.383618,-71.071083]];
+
+  // Rigging-lot spur — service-road path from parking lot center down to Medford St
+  var rigging_spur = [
+    [42.384685, -71.065791],
+    [42.384514, -71.066552],
+    [42.384358, -71.066670],
+    [42.384211, -71.066781],
+    [42.384074, -71.066884],
+    [42.383922, -71.066999],
+    [42.383766, -71.067116],
+    [42.383638, -71.067213],
+    [42.383398, -71.067370],
+    [42.383266, -71.067486]
+  ];
+
+  // Side streets of interest (orange)
+  // Side streets shortened to ~half length, keeping the end closest to Bunker Hill St
+  var trenton_st    = [[42.377977,-71.061696],[42.378472,-71.061304],[42.378527,-71.061260]];
+  var jefferson_ave = [[42.377871,-71.061398],[42.377882,-71.061391],[42.378245,-71.061083],[42.378370,-71.061009],[42.378428,-71.060974]];
+
+  // Hub area (green) — Sherman St, Dorrance St, Temple St, Arlington Ave
+  // Sherman St — full real OSM geometry (ways 1418627881 + 8649670 + 1344818997 chained)
+  var sherman_st = [[42.386071,-71.076583],[42.386141,-71.076560],[42.386154,-71.076558],[42.386174,-71.076556],[42.386210,-71.076559],[42.386325,-71.076585],[42.386363,-71.076600],[42.386404,-71.076620],[42.386447,-71.076637],[42.386485,-71.076648],[42.386527,-71.076657],[42.386574,-71.076662],[42.386801,-71.076678],[42.387181,-71.076655],[42.387603,-71.076616],[42.387647,-71.076581],[42.387698,-71.076524],[42.387772,-71.076401],[42.387956,-71.076147],[42.388021,-71.076101]];
+  // Dorrance St — full OSM geometry
+  var dorrance_st  = [[42.385698,-71.076144],[42.385759,-71.076078],[42.386289,-71.075620],[42.386295,-71.075614],[42.386727,-71.075260],[42.387187,-71.074883],[42.387222,-71.074854]];
+  var temple_st    = [[42.386801,-71.076678],[42.386756,-71.076578],[42.386329,-71.075677],[42.386295,-71.075614]];
+  // Arlington Ave — trimmed to end at Dorrance St corner (OSM idx 0..5)
+  var arlington_ave= [[42.387956,-71.076147],[42.387887,-71.076015],[42.387535,-71.075362],[42.387521,-71.075340],[42.387261,-71.074880],[42.387222,-71.074854]];
+
+  // Full Sullivan Square Underpass driving loop:
+  // 220 Alford St → SB Alford → Underpass → Rutherford Ave NB → Alford NB → back to 220
+  var underpass_loop = [[42.394271,-71.067439],[42.393976,-71.067654],[42.393808,-71.067799],[42.393751,-71.067847],[42.392509,-71.068913],[42.392424,-71.068983],[42.391574,-71.069654],[42.391483,-71.069723],[42.391035,-71.070065],[42.390600,-71.070397],[42.390503,-71.070468],[42.390400,-71.070542],[42.390295,-71.070661],[42.390251,-71.070706],[42.390225,-71.070732],[42.390140,-71.070802],[42.390013,-71.070890],[42.389715,-71.071080],[42.389185,-71.071401],[42.387705,-71.072303],[42.387630,-71.072347],[42.387574,-71.072377],[42.387513,-71.072404],[42.386909,-71.072606],[42.386306,-71.072809],[42.385702,-71.073011],[42.385099,-71.073213],[42.384495,-71.073416],[42.384327,-71.073459],[42.384154,-71.073486],[42.384002,-71.073492],[42.383815,-71.073457],[42.383793,-71.073450],[42.383637,-71.073401],[42.383423,-71.073297],[42.382425,-71.072703],[42.381252,-71.071996],[42.380441,-71.071513],[42.379239,-71.070798],[42.379133,-71.070740],[42.379029,-71.070682],[42.378924,-71.070624],[42.378480,-71.070385],[42.378416,-71.070351],[42.378352,-71.070319],[42.378223,-71.070260],[42.377987,-71.070155],[42.377750,-71.070008],[42.377514,-71.069862],[42.377277,-71.069716],[42.377040,-71.069569],[42.375882,-71.068977],[42.375818,-71.068942],[42.375751,-71.068904],[42.375298,-71.068630],[42.374532,-71.068175],[42.374481,-71.067741],[42.374567,-71.067736],[42.374702,-71.067816],[42.374764,-71.067854],[42.375097,-71.068052],[42.375560,-71.068324],[42.376088,-71.068642],[42.376350,-71.068809],[42.376581,-71.068954],[42.376801,-71.069106],[42.377157,-71.069377],[42.378073,-71.069903],[42.378478,-71.070100],[42.379604,-71.070752],[42.380213,-71.071112],[42.380536,-71.071303],[42.380935,-71.071539],[42.381490,-71.071864],[42.382273,-71.072336],[42.382429,-71.072429],[42.382773,-71.072634],[42.383069,-71.072811],[42.383262,-71.072925],[42.383375,-71.072996],[42.383581,-71.073119],[42.383673,-71.073160],[42.383771,-71.073185],[42.383791,-71.073185],[42.383861,-71.073178],[42.383943,-71.073158],[42.384025,-71.073042],[42.384064,-71.073000],[42.384094,-71.072968],[42.384208,-71.072905],[42.384368,-71.072834],[42.384422,-71.072827],[42.384481,-71.072817],[42.384515,-71.072812],[42.384534,-71.072809],[42.384553,-71.072806],[42.384829,-71.072763],[42.385044,-71.072716],[42.385180,-71.072686],[42.385216,-71.072678],[42.385454,-71.072635],[42.385878,-71.072562],[42.386861,-71.072393],[42.386906,-71.072387],[42.387016,-71.072374],[42.387308,-71.072328],[42.387465,-71.072264],[42.387564,-71.072219],[42.387645,-71.072176],[42.389142,-71.071267],[42.389671,-71.070945],[42.389893,-71.070805],[42.390070,-71.070699],[42.390169,-71.070644],[42.390259,-71.070599],[42.390391,-71.070549],[42.390400,-71.070542],[42.390503,-71.070468],[42.390600,-71.070397],[42.391035,-71.070065],[42.391483,-71.069723],[42.391574,-71.069654],[42.392424,-71.068983],[42.392509,-71.068913],[42.393751,-71.067847],[42.393808,-71.067799],[42.393976,-71.067654],[42.394271,-71.067439]];
+  // Actual underground tunneled section (tunnel=yes, layer=-1) — a subset of the loop
+  var tunnel_underground = [[42.382425,-71.072703],[42.381252,-71.071996]];
+
+  // Rigging Lot — user-specified coordinates (42.384685, -71.065791)
+  var rigging_lot_center = [42.384685, -71.065791];
+  var rigging_lot = [
+    [42.385035, -71.066341],
+    [42.385035, -71.065241],
+    [42.384335, -71.065241],
+    [42.384335, -71.066341],
+    [42.385035, -71.066341]
+  ];
+
+  // ============================================================
+  // MAP SETUP
+  // ============================================================
+  var map = L.map('map', { scrollWheelZoom:true, zoomControl:true });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom:19, attribution:'© OpenStreetMap contributors'
+  }).addTo(map);
+
+  // ---- Driving loop (red) ----
+  var loop = medford
+    .concat(chelsea.slice(1))
+    .concat(vine.slice(1))
+    .concat(bunkerhill.slice(1))
+    .concat(loopConnector.slice(1));
+  L.polyline(loop, { color:'#7a0000', weight:11, opacity:0.5 }).addTo(map);
+  L.polyline(loop, { color:'#e53935', weight:6, opacity:0.95 }).addTo(map);
+
+  // Rigging-lot spur (red, matches main loop styling)
+  L.polyline(rigging_spur, { color:'#7a0000', weight:11, opacity:0.5 }).addTo(map);
+  L.polyline(rigging_spur, { color:'#e53935', weight:6, opacity:0.95 }).addTo(map);
+
+  // ---- Side street (orange) — Jefferson Ave only ----
+  L.polyline(jefferson_ave, { color:'#3d2100', weight:9, opacity:0.55 }).addTo(map);
+  L.polyline(jefferson_ave, { color:'#f57c00', weight:5, opacity:1 }).addTo(map);
+
+  // ---- Hub area streets (green) — Dorrance + Temple only ----
+  var hubStreets = [dorrance_st, temple_st];
+  hubStreets.forEach(function(s){
+    L.polyline(s, { color:'#1b5e20', weight:10, opacity:0.55 }).addTo(map);
+  });
+
+  // ---- Rigging Lot (purple filled polygon) ----
+  L.polygon(rigging_lot, {
+    color:'#4a148c', weight:3, opacity:0.95,
+    fillColor:'#6a1b9a', fillOpacity:0.35
+  }).addTo(map);
+
+  // ============================================================
+  // CALLOUTS — pin at exact location + bubble farther away + stem
+  // ============================================================
+  function addCallout(opts){
+    var color = opts.color || 'red';
+    var cls = color==='red' ? '' : color;
+
+    // Stem line from pin to bubble — white casing + bold colored stem for visibility
+    L.polyline([opts.pin, opts.bubble], {
+      color: '#ffffff',
+      weight: 7,
+      opacity: 0.9
+    }).addTo(map);
+    L.polyline([opts.pin, opts.bubble], {
+      color: opts.stemColor || '#222',
+      weight: 4,
+      opacity: 1,
+      dashArray: '8,5'
+    }).addTo(map);
+
+    // Pin marker
+    var pinIcon = L.divIcon({
+      className:'',
+      html:'<div class="pin-outer '+cls+'"><div class="pin-inner '+cls+'"></div></div>',
+      iconSize:[22,22], iconAnchor:[11,11]
+    });
+    L.marker(opts.pin, {icon:pinIcon}).addTo(map);
+
+    // Invisible bubble anchor
+    var invisible = L.divIcon({ className:'', html:'', iconSize:[1,1] });
+    var bm = L.marker(opts.bubble, {icon:invisible}).addTo(map);
+
+    var bubbleHtml = '<div class="quote-bubble '+cls+'">' +
+                     '<span class="title">'+opts.title+'</span>' +
+                     opts.body + '</div>';
+
+    bm.bindTooltip(bubbleHtml, {
+      permanent:true,
+      direction: 'center',
+      offset: [0,0],
+      className:'callout',
+      opacity:1
+    });
+  }
+
+  // --- Hub: 6 Temple St / Cronin Club (green star marker) ---
+  var cronin = [42.386687, -71.076064];
+  var hubIcon = L.divIcon({
+    className:'',
+    html:'<div class="hub-pin">★</div>',
+    iconSize:[28,28], iconAnchor:[14,14]
+  });
+  L.marker(cronin, {icon:hubIcon}).addTo(map);
+
+  addCallout({
+    pin: cronin,
+    bubble: [42.390500, -71.079200],
+    color:'green',
+    stemColor:'#1b5e20',
+    title:'EXT Dorchester Streets',
+    body:'Hub · Cronin Club<br/>6 Temple St, Charlestown, MA 02129<br/>Dorrance St / Temple St'
+  });
+
+  // --- Main Driving Loop callout (red) — pin on Medford St, bubble over Boston Autoport ---
+  addCallout({
+    pin:[42.380697, -71.061388],
+    bubble:[42.382680, -71.055250],
+    color:'red',
+    stemColor:'#7a0000',
+    title:'Main Driving Loop',
+    body:'Medford → Chelsea →<br/>Vine → Bunker Hill'
+  });
+
+  // --- Jefferson Ave alley opening @ Bunker Hill Rd ---
+  addCallout({
+    pin:[42.378428, -71.060974],
+    bubble:[42.374200, -71.060900],
+    color:'orange',
+    stemColor:'#b35400',
+    title:'EXT Dorchester Streets',
+    body:'Jefferson Ave (alley)<br/>opens to Bunker Hill Rd'
+  });
+
+  // --- Rigging Lot: 425 Medford St Lot ---
+  addCallout({
+    pin: rigging_lot_center,
+    bubble: [42.389000, -71.067500],
+    color:'purple',
+    stemColor:'#4a148c',
+    title:'Rigging Lot',
+    body:'425 Medford St Lot'
+  });
+
+  // ============================================================
+  // Fit view
+  // ============================================================
+  var all = L.latLngBounds(loop)
+    .extend(temple_st).extend(sherman_st).extend(arlington_ave)
+    .extend(cronin).extend([42.388600,-71.079200])
+    .extend([42.382680,-71.055250]).extend([42.374481,-71.067741]).extend([42.374200,-71.060900])
+    .extend([42.374600,-71.054500])
+    .extend(rigging_lot).extend([42.389000,-71.067500]);
+  map.fitBounds(all, { padding:[55,55] });
+</script>
+</body>
+</html>
